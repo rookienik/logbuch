@@ -130,7 +130,7 @@ const CATALOG = {
             note: "Malleolarfraktur · Fusswurzel/Fuss · Handwurzel/Hand",
             items: [{ id: "o_s4", label: "Artikulär Gr.4: Malleolus / Fusswurzel / Handwurzel", min: 10, max: 40 }] },
           { id: "os_gr5", label: "Stammskelett Gr. 5 – Acetabulum · Beckenring · Wirbelsäule",
-            note: "Alle Frakturtypen · inkl. C-Clamp · WK-Ersatz · Vertebro-/Kyphoplastik",
+            note: "Alle Frakturtypen · inkl. C-Clamp, Fix. ext. · WK-Ersatz · Vertebro-/Kyphoplastik · Assistenz max. 5",
             items: [{ id: "o_s5", label: "Stammskelett: Acetabulum / Beckenring / Wirbelsäule", min: 2, max: 20 }] },
           { id: "os_impl", label: "Implantat-Mindestmengen (quer über alle Gruppen)",
             note: "Separat erfassen nach Implantationstyp",
@@ -440,6 +440,73 @@ Object.entries(CATALOG).forEach(([spId, sp]) => {
   });
 });
 
+
+// ─── WEITERBILDUNG REQUIREMENTS ──────────────────────────────────────────────
+// These are the non-surgical requirements for Orthopädie/Traumatologie
+
+const WB_TYPES = {
+  // Weiterbildungsjahre
+  year_ortho_a:      { label: "Weiterbildungsjahr Orthopädie – Kategorie A",       category: "jahre", unit: "Monate" },
+  year_ortho_other:  { label: "Weiterbildungsjahr Orthopädie – andere Kategorie",  category: "jahre", unit: "Monate" },
+  year_trauma_1:     { label: "Weiterbildungsjahr Traumatologie – Kategorie 1",    category: "jahre", unit: "Monate" },
+  year_trauma_2:     { label: "Weiterbildungsjahr Traumatologie – Kategorie 2",    category: "jahre", unit: "Monate" },
+  year_act:          { label: "Weiterbildungsjahr ACT1/ACT2 (Allgemeinchirurgie)", category: "jahre", unit: "Monate" },
+
+  // Technische Orthopädie
+  kurs_apo:          { label: "APO Einführungskurs (1.5 Tage)",                    category: "tech_ortho", unit: "Besuch" },
+  werkstatt:         { label: "Arbeitstage in orthopädischen Werkstätten",         category: "tech_ortho", unit: "Tage" },
+
+  // Strahlenschutz
+  strahlenschutz:    { label: "Fähigkeitsausweis Strahlenschutz OC/Traumatologie", category: "strahlen", unit: "Besuch" },
+
+  // Gutachter
+  gutachten:         { label: "Gutachten erstellt",                                category: "gutachter", unit: "Gutachten" },
+  gutachterkurs:     { label: "Gutachterkurs (2 Tage, swiss-insurance-medicine.ch)",category: "gutachter", unit: "Besuch" },
+
+  // Fortbildung
+  cme_credits:       { label: "CME Credits (anerkannte Weiterbildungsveranstaltungen)", category: "fortbildung", unit: "Credits" },
+  swiss_ortho_event: { label: "swiss orthopaedics Veranstaltung (Jahreskongress/Fortbildungstag)", category: "fortbildung", unit: "Veranstaltungen" },
+  atls:              { label: "ATLS-Kurs oder Äquivalent (2 Tage)",               category: "fortbildung", unit: "Besuch" },
+  frakturkurs_basis: { label: "Frakturkurs Basis (3 Tage)",                       category: "fortbildung", unit: "Besuch" },
+  frakturkurs_adv:   { label: "Frakturkurs Fortgeschrittene / Osteosynthese-Spezialkurs / Anatomiekurs (3 Tage)", category: "fortbildung", unit: "Besuch" },
+  gcp:               { label: "Kurs Good Clinical Practice (GCP)",                category: "fortbildung", unit: "Besuch" },
+
+  // Wissenschaft
+  publikation:       { label: "Peer-reviewed Publikation oder Dissertation (≥1000 Wörter, Erst-/Letztautor)", category: "wissenschaft", unit: "Publikationen" },
+  vortrag:           { label: "Vortrag oder Poster an nationaler/internationaler Fachtagung (Erstautor)", category: "wissenschaft", unit: "Vorträge" },
+};
+
+// Requirements: min values
+const WB_REQUIREMENTS = {
+  // Jahre
+  year_ortho_total:  36,  // months: 3 Jahre OC total
+  year_ortho_a_min:  24,  // months: 2 Jahre Kat A
+  year_trauma_total: 36,  // months: 3 Jahre OC mit Trauma-Anerkennung
+  year_trauma_1_min: 12,  // months: 1 Jahr Kat 1 OC
+  year_act_max:      24,  // months: max 2 Jahre ACT anrechenbar
+  // Tech Ortho
+  werkstatt_min:     5,
+  // Gutachter
+  gutachten_min:     1,
+  // Fortbildung
+  cme_min:           200,
+  swiss_ortho_min:   4,
+  // Wissenschaft
+  publikation_min:   1,
+  vortrag_min:       1,
+};
+
+function computeWBTotals(wbEntries) {
+  const totals = {};
+  Object.keys(WB_TYPES).forEach(k => { totals[k] = 0; });
+  wbEntries.forEach(e => {
+    if (totals[e.type] !== undefined) {
+      totals[e.type] += Number(e.quantity) || 1;
+    }
+  });
+  return totals;
+}
+
 // ─── OSTEOSYNTHESE → REGION OPTIONS ──────────────────────────────────────────
 // When a user tags an Osteosynthese group, a follow-up region picker appears
 // so the r_* tags get added automatically. This drives the Nebenkriterium.
@@ -532,6 +599,30 @@ async function deleteCase(id) {
     const { error } = await supabase.from("cases").delete().eq("id", id);
     if (error) throw error;
   } catch (e) { console.error("Delete error:", e); }
+}
+
+// ─── WEITERBILDUNG STORAGE ───────────────────────────────────────────────────
+
+async function loadWB() {
+  try {
+    const { data, error } = await supabase.from("weiterbildung").select("*").order("date", { ascending: false });
+    if (error) throw error;
+    return data || [];
+  } catch (e) { console.error("Load WB error:", e); return []; }
+}
+
+async function insertWB(entry) {
+  try {
+    const { error } = await supabase.from("weiterbildung").insert([entry]);
+    if (error) throw error;
+  } catch (e) { console.error("Insert WB error:", e); }
+}
+
+async function deleteWB(id) {
+  try {
+    const { error } = await supabase.from("weiterbildung").delete().eq("id", id);
+    if (error) throw error;
+  } catch (e) { console.error("Delete WB error:", e); }
 }
 
 async function updateCase(entry) {
@@ -1178,6 +1269,336 @@ function RegionFollowUpPicker({ tags, onToggle }) {
             }}>{selected ? "✓" : ""}</span>
             {r.label}
           </button>
+        );
+      })}
+    </div>
+  );
+}
+
+
+// ─── ADD WEITERBILDUNG VIEW ───────────────────────────────────────────────────
+
+function AddWBView({ onSave }) {
+  const [type, setType] = useState("");
+  const [date, setDate] = useState(today());
+  const [quantity, setQuantity] = useState(1);
+  const [note, setNote] = useState("");
+  const [saved, setSaved] = useState(false);
+
+  const categories = [
+    { id: "jahre",       label: "Weiterbildungsjahre",       color: "#a78bfa" },
+    { id: "tech_ortho",  label: "Technische Orthopädie",     color: "#60a5fa" },
+    { id: "strahlen",    label: "Strahlenschutz",            color: "#f43f5e" },
+    { id: "gutachter",   label: "Gutachtertätigkeit",        color: "#f59e0b" },
+    { id: "fortbildung", label: "Kurse & Kongresse",         color: "#16a34a" },
+    { id: "wissenschaft",label: "Wissenschaft",              color: "#8b5cf6" },
+  ];
+
+  const selectedType = WB_TYPES[type];
+  const unit = selectedType?.unit || "Einheit";
+
+  const handleSave = async () => {
+    if (!type) return;
+    const entry = { id: Date.now().toString(), type, date, quantity: Number(quantity), note };
+    await onSave(entry);
+    setSaved(true);
+    setTimeout(() => {
+      setType(""); setDate(today()); setQuantity(1); setNote(""); setSaved(false);
+    }, 800);
+  };
+
+  return (
+    <div style={{ maxWidth: 560, margin: "0 auto", padding: "0 16px 100px" }}>
+      <h2 style={{ margin: "8px 0 16px", fontSize: 18, fontWeight: 700, color: DS.text }}>
+        Weiterbildung erfassen
+      </h2>
+
+      {/* Category + type picker */}
+      {categories.map(cat => {
+        const items = Object.entries(WB_TYPES).filter(([,v]) => v.category === cat.id);
+        return (
+          <div key={cat.id} style={{ marginBottom: 12 }}>
+            <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: "0.1em",
+              textTransform: "uppercase", color: cat.color, marginBottom: 6 }}>
+              {cat.label}
+            </div>
+            {items.map(([key, val]) => {
+              const sel = type === key;
+              return (
+                <button key={key} onClick={() => { setType(key); setQuantity(1); }} style={{
+                  display: "block", width: "100%", textAlign: "left",
+                  padding: "9px 12px", marginBottom: 3, borderRadius: 8,
+                  border: `1.5px solid ${sel ? cat.color : DS.border}`,
+                  background: sel ? cat.color + "15" : DS.surface,
+                  color: DS.text, cursor: "pointer", fontSize: 13,
+                  transition: "all 0.12s",
+                }}>
+                  <span style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span style={{
+                      width: 16, height: 16, borderRadius: 4, flexShrink: 0,
+                      border: `2px solid ${sel ? cat.color : DS.border2}`,
+                      background: sel ? cat.color : "transparent",
+                      display: "flex", alignItems: "center", justifyContent: "center",
+                      fontSize: 9, color: "#fff"
+                    }}>{sel ? "✓" : ""}</span>
+                    {val.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        );
+      })}
+
+      {/* Details — shown once type is selected */}
+      {type && (
+        <div style={{
+          marginTop: 16, padding: "16px", background: DS.surface,
+          borderRadius: 12, border: `1px solid ${DS.border}`
+        }}>
+          <div style={{ marginBottom: 14 }}>
+            <label style={labelStyle}>Datum</label>
+            <input type="date" value={date} onChange={e => setDate(e.target.value)} style={inputStyle} />
+          </div>
+
+          <div style={{ marginBottom: 14 }}>
+            <label style={labelStyle}>Anzahl ({unit})</label>
+            <input
+              type="number" min="0.5" step="0.5"
+              value={quantity}
+              onChange={e => setQuantity(e.target.value)}
+              style={inputStyle}
+            />
+          </div>
+
+          <div style={{ marginBottom: 16 }}>
+            <label style={labelStyle}>Notiz (optional)</label>
+            <textarea value={note} onChange={e => setNote(e.target.value)}
+              placeholder="z.B. Kursname, Institution, Ort…" rows={2}
+              style={{ ...inputStyle, resize: "none" }} />
+          </div>
+
+          <button onClick={handleSave} style={{
+            width: "100%", padding: "13px", borderRadius: 10, border: "none",
+            background: saved ? "#16a34a" : "#2563eb",
+            color: "#fff", cursor: "pointer", fontSize: 14, fontWeight: 700,
+            transition: "all 0.2s"
+          }}>
+            {saved ? "✓ Gespeichert" : "Speichern"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+// ─── WEITERBILDUNG PROGRESS VIEW ─────────────────────────────────────────────
+
+function WBProgressView({ wbEntries }) {
+  const totals = useMemo(() => computeWBTotals(wbEntries), [wbEntries]);
+  const R = WB_REQUIREMENTS;
+
+  // Jahre computations
+  const orthoAMonths    = totals.year_ortho_a;
+  const orthoOtherMonths= totals.year_ortho_other;
+  const orthoTotal      = orthoAMonths + orthoOtherMonths;
+  const trauma1Months   = totals.year_trauma_1;
+  const trauma2Months   = totals.year_trauma_2;
+  const actMonths       = Math.min(totals.year_act, R.year_act_max);
+  const traumaTotal     = trauma1Months + trauma2Months + actMonths;
+
+  function SectionHeader({ title, color }) {
+    return (
+      <div style={{ marginTop: 20, marginBottom: 8 }}>
+        <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: "0.1em",
+          textTransform: "uppercase", color, marginBottom: 2 }}>{title}</div>
+        <div style={{ height: 2, background: color + "40", borderRadius: 1 }} />
+      </div>
+    );
+  }
+
+  function CheckItem({ label, done, note }) {
+    return (
+      <div style={{
+        display: "flex", alignItems: "baseline", gap: 10,
+        padding: "9px 12px", marginBottom: 4, borderRadius: 8,
+        background: done ? "#f0fdf4" : DS.surface,
+        border: `1px solid ${done ? "#86efac" : DS.border}`,
+      }}>
+        <span style={{
+          width: 18, height: 18, borderRadius: 4, flexShrink: 0,
+          background: done ? "#16a34a" : DS.surface2,
+          border: `2px solid ${done ? "#16a34a" : DS.border2}`,
+          display: "flex", alignItems: "center", justifyContent: "center",
+          fontSize: 10, color: "#fff", fontWeight: 700,
+        }}>{done ? "✓" : ""}</span>
+        <div style={{ flex: 1 }}>
+          <span style={{ fontSize: 13, color: done ? "#15803d" : DS.text, fontWeight: 500 }}>{label}</span>
+          {note && <div style={{ fontSize: 11, color: DS.textMuted, marginTop: 1 }}>{note}</div>}
+        </div>
+      </div>
+    );
+  }
+
+  function CountItem({ label, value, min, unit, color="#2563eb", note }) {
+    const done = value >= min;
+    const pct = min > 0 ? Math.min(100, Math.round((value/min)*100)) : 0;
+    return (
+      <div style={{
+        padding: "10px 12px", marginBottom: 4, borderRadius: 8,
+        background: done ? "#f0fdf4" : DS.surface,
+        border: `1px solid ${done ? "#86efac" : DS.border}`,
+      }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 5 }}>
+          <span style={{ fontSize: 13, color: done ? "#15803d" : DS.text, fontWeight: 500 }}>{label}</span>
+          <span style={{ fontSize: 12, fontFamily: "ui-monospace, monospace", fontWeight: 700,
+            color: done ? "#16a34a" : DS.textMuted, flexShrink: 0, marginLeft: 8 }}>
+            {value} / {min} {unit}
+          </span>
+        </div>
+        <div style={{ height: 6, borderRadius: 3, background: DS.border2, overflow: "hidden" }}>
+          <div style={{ width: `${pct}%`, height: "100%", borderRadius: 3,
+            background: done ? "#16a34a" : color, transition: "width 0.3s" }} />
+        </div>
+        {note && <div style={{ fontSize: 11, color: DS.textMuted, marginTop: 4 }}>{note}</div>}
+      </div>
+    );
+  }
+
+  function YearItem({ label, months, minMonths, note }) {
+    const years = (months / 12).toFixed(1);
+    const minYears = (minMonths / 12).toFixed(1);
+    return <CountItem label={label} value={months} min={minMonths}
+      unit={`Mt (${years}/${minYears} J.)`} color="#a78bfa" note={note} />;
+  }
+
+  return (
+    <div style={{ maxWidth: 600, margin: "0 auto", padding: "0 16px 100px" }}>
+      <div style={{ fontSize: 12, color: DS.textMuted, marginTop: 8, marginBottom: 4 }}>
+        {wbEntries.length} Weiterbildungseinträge
+      </div>
+
+      {/* ── Weiterbildungsjahre ── */}
+      <SectionHeader title="2.1.3 Weiterbildungsjahre" color="#a78bfa" />
+
+      <div style={{
+        padding: "10px 12px", marginBottom: 8, borderRadius: 8,
+        background: "#faf5ff", border: "1px solid #d8b4fe", fontSize: 11, color: "#7c3aed"
+      }}>
+        <strong>Orthopädische Weiterbildung:</strong> Min. 3 Jahre OC, davon min. 2 Jahre Kat. A<br/>
+        <strong>Traumatologische Weiterbildung:</strong> Min. 3 Jahre OC mit Trauma-Anerkennung (Kat. 1 oder 2),
+        davon min. 1 Jahr Kat. 1 · Max. 2 Jahre ACT1/ACT2 anrechenbar
+      </div>
+
+      <YearItem
+        label="Orthopädie Kategorie A"
+        months={orthoAMonths} minMonths={R.year_ortho_a_min}
+        note="Min. 2 Jahre (24 Monate) an Weiterbildungsstätten Kat. A" />
+      <YearItem
+        label="Orthopädie Total (Kat. A + andere)"
+        months={orthoTotal} minMonths={R.year_ortho_total}
+        note="Min. 3 Jahre (36 Monate) OC gesamt" />
+      <YearItem
+        label="Traumatologie Kat. 1 (an OC-Stätte)"
+        months={trauma1Months} minMonths={R.year_trauma_1_min}
+        note="Min. 1 Jahr (12 Monate) Traumatologie Kat. 1 an OC-Weiterbildungsstätte" />
+      <YearItem
+        label="Traumatologie Total (Kat. 1 + 2 + ACT)"
+        months={traumaTotal} minMonths={R.year_trauma_total}
+        note={`Min. 3 Jahre (36 Monate) · ACT angerechnet: ${actMonths} Mt (max. 24)`} />
+
+      {/* ── Technische Orthopädie ── */}
+      <SectionHeader title="2.2.2 Technische Orthopädie" color="#60a5fa" />
+      <CheckItem label="APO Einführungskurs (1.5 Tage)" done={totals.kurs_apo >= 1}
+        note="Schweizerische Arbeitsgemeinschaft für Prothesen und Orthesen · swissorthopaedics.ch" />
+      <CountItem label="Arbeitstage in orthopädischen Werkstätten"
+        value={totals.werkstatt} min={R.werkstatt_min} unit="Tage"
+        note="Anerkannte Werkstätten gemäss orthorehasuisse.ch" />
+
+      {/* ── Strahlenschutz ── */}
+      <SectionHeader title="2.2.3 Strahlenschutz" color="#f43f5e" />
+      <CheckItem label="Fähigkeitsausweis Strahlenschutz OC/Traumatologie" done={totals.strahlenschutz >= 1}
+        note="Bestätigung von swiss orthopaedics erforderlich" />
+
+      {/* ── Gutachter ── */}
+      <SectionHeader title="2.2.4 Gutachtertätigkeit" color="#f59e0b" />
+      <CheckItem label="Gutachten erstellt (unter Supervision)" done={totals.gutachten >= 1} />
+      <CheckItem label="Gutachterkurs (2 Tage)" done={totals.gutachterkurs >= 1}
+        note="swiss-insurance-medicine.ch" />
+
+      {/* ── Fortbildung ── */}
+      <SectionHeader title="2.2.5 Weiter- und Fortbildung" color="#16a34a" />
+      <CountItem label="CME Credits (anerkannte Veranstaltungen)"
+        value={totals.cme_credits} min={R.cme_min} unit="Credits" color="#16a34a" />
+      <CountItem label="swiss orthopaedics Veranstaltungen"
+        value={totals.swiss_ortho_event} min={R.swiss_ortho_min} unit="Veranstaltungen" color="#16a34a"
+        note="Jahreskongress / Fortbildungstag" />
+      <CheckItem label="ATLS-Kurs oder Äquivalent (2 Tage)" done={totals.atls >= 1}
+        note="European Trauma Care Course · International Trauma Life Support" />
+      <CheckItem label="Frakturkurs Basis (3 Tage)" done={totals.frakturkurs_basis >= 1} />
+      <CheckItem label="Frakturkurs Fortgeschrittene / Osteosynthese / Anatomiekurs (3 Tage)"
+        done={totals.frakturkurs_adv >= 1} />
+      <CheckItem label="Good Clinical Practice (GCP)" done={totals.gcp >= 1} />
+
+      {/* ── Wissenschaft ── */}
+      <SectionHeader title="2.2.6 – 2.2.7 Wissenschaft" color="#8b5cf6" />
+      <CheckItem label="Peer-reviewed Publikation oder Dissertation (≥1000 Wörter, Erst-/Letztautor)"
+        done={totals.publikation >= 1}
+        note="Originalarbeit · Meta-Analyse · Übersichtsarbeit · Case Report" />
+      <CheckItem label="Vortrag oder Poster an nationaler/internationaler Fachtagung (Erstautor)"
+        done={totals.vortrag >= 1} />
+    </div>
+  );
+}
+
+// ─── WEITERBILDUNG LIST VIEW ──────────────────────────────────────────────────
+
+function WBListView({ wbEntries, onDelete }) {
+  const sorted = useMemo(() => [...wbEntries].sort((a,b) => b.date.localeCompare(a.date)), [wbEntries]);
+
+  const catColors = {
+    jahre: "#a78bfa", tech_ortho: "#60a5fa", strahlen: "#f43f5e",
+    gutachter: "#f59e0b", fortbildung: "#16a34a", wissenschaft: "#8b5cf6"
+  };
+
+  return (
+    <div style={{ maxWidth: 600, margin: "0 auto", padding: "0 16px 100px" }}>
+      <div style={{ fontSize: 12, color: DS.textMuted, marginTop: 8, marginBottom: 12 }}>
+        {sorted.length} Einträge
+      </div>
+      {sorted.length === 0 && (
+        <div style={{ color: DS.textDim, fontSize: 14, textAlign: "center", padding: "48px 0" }}>
+          Noch keine Weiterbildungseinträge
+        </div>
+      )}
+      {sorted.map(e => {
+        const typeInfo = WB_TYPES[e.type];
+        const color = catColors[typeInfo?.category] || "#64748b";
+        return (
+          <div key={e.id} style={{
+            background: DS.surface, border: `1px solid ${DS.border}`,
+            borderRadius: 12, padding: "12px 14px", marginBottom: 8,
+          }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 4 }}>
+              <span style={{ fontSize: 12, color: DS.textMuted }}>{formatDate(e.date)}</span>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{
+                  fontSize: 11, fontFamily: "ui-monospace, monospace", fontWeight: 700,
+                  color, background: color + "18", padding: "1px 7px",
+                  borderRadius: 6, border: `1px solid ${color}30`
+                }}>{e.quantity} {typeInfo?.unit || ""}</span>
+                <button onClick={() => onDelete(e.id)} style={{
+                  background: "none", border: "none", color: DS.textDim,
+                  cursor: "pointer", fontSize: 18, padding: "0 2px", lineHeight: 1
+                }}>×</button>
+              </div>
+            </div>
+            <div style={{ fontSize: 13, fontWeight: 500, color: DS.text, marginBottom: e.note ? 4 : 0 }}>
+              {typeInfo?.label || e.type}
+            </div>
+            {e.note && <div style={{ fontSize: 12, color: DS.textMuted }}>{e.note}</div>}
+          </div>
         );
       })}
     </div>
@@ -2085,15 +2506,46 @@ function CasesView({ cases, onDelete, onEdit }) {
   );
 }
 
+// ─── WB TAB VIEW (wrapper with progress/list toggle) ─────────────────────────
+
+function WBTabView({ wbEntries, onDelete }) {
+  const [sub, setSub] = useState("progress");
+  return (
+    <div>
+      <div style={{ display: "flex", gap: 8, maxWidth: 600, margin: "0 auto 0", padding: "8px 16px 0" }}>
+        {[["progress", "Fortschritt"], ["list", "Einträge"]].map(([m, l]) => (
+          <button key={m} onClick={() => setSub(m)} style={{
+            flex: 1, padding: "8px 0", borderRadius: 8, border: "none", cursor: "pointer",
+            fontWeight: 600, fontSize: 13,
+            background: sub === m ? "#2563eb" : DS.surface,
+            color: sub === m ? "#fff" : DS.textMuted,
+            transition: "all 0.15s"
+          }}>{l}</button>
+        ))}
+      </div>
+      {sub === "progress"
+        ? <WBProgressView wbEntries={wbEntries} />
+        : <WBListView wbEntries={wbEntries} onDelete={onDelete} />
+      }
+    </div>
+  );
+}
+
 // ─── ROOT ─────────────────────────────────────────────────────────────────────
 
 export default function App() {
   const [cases, setCases] = useState([]);
+  const [wbEntries, setWbEntries] = useState([]);
   const [view, setView] = useState("add");
+  const [addMode, setAddMode] = useState("case"); // "case" | "wb"
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    loadCases().then(c => { setCases(c); setLoading(false); });
+    Promise.all([loadCases(), loadWB()]).then(([c, wb]) => {
+      setCases(c);
+      setWbEntries(wb);
+      setLoading(false);
+    });
   }, []);
 
   const handleSave = useCallback(async (entry) => {
@@ -2111,6 +2563,16 @@ export default function App() {
     setCases(prev => prev.map(c => c.id === entry.id ? entry : c));
   }, []);
 
+  const handleSaveWB = useCallback(async (entry) => {
+    await insertWB(entry);
+    setWbEntries(prev => [entry, ...prev]);
+  }, []);
+
+  const handleDeleteWB = useCallback(async (id) => {
+    await deleteWB(id);
+    setWbEntries(prev => prev.filter(e => e.id !== id));
+  }, []);
+
   if (loading) return (
     <div style={{ minHeight: "100vh", background: DS.bg, display: "flex", alignItems: "center", justifyContent: "center", color: DS.textMuted }}>
       Lade…
@@ -2118,9 +2580,10 @@ export default function App() {
   );
 
   const NAV = [
-    { id: "add", icon: "＋", label: "Erfassen" },
+    { id: "add",      icon: "＋", label: "Erfassen" },
     { id: "progress", icon: "◎", label: "Fortschritt" },
-    { id: "cases", icon: "≡", label: `Eingriffe${cases.length ? ` (${cases.length})` : ""}` },
+    { id: "cases",    icon: "≡", label: `Eingriffe` },
+    { id: "wb",       icon: "🎓", label: "Weiterbildung" },
   ];
 
   return (
@@ -2138,15 +2601,38 @@ export default function App() {
         </div>
         <div style={{ fontSize: 12, color: DS.textMuted, textAlign: "right" }}>
           <span style={{ fontSize: 20, fontWeight: 700, color: "#2563eb", display: "block", lineHeight: 1 }}>{cases.length}</span>
-          Eingriffe
+          Eingriffe · {wbEntries.length} WB
         </div>
       </div>
 
       {/* Content */}
       <div style={{ paddingTop: 16 }}>
-        {view === "add" && <AddCaseView onSave={handleSave} />}
+        {view === "add" && (
+          <div>
+            {/* Mode toggle */}
+            <div style={{ display: "flex", gap: 8, maxWidth: 560, margin: "0 auto 16px", padding: "0 16px" }}>
+              {[["case", "Eingriff"], ["wb", "Weiterbildung"]].map(([mode, label]) => (
+                <button key={mode} onClick={() => setAddMode(mode)} style={{
+                  flex: 1, padding: "9px 0", borderRadius: 8, border: "none", cursor: "pointer",
+                  fontWeight: 600, fontSize: 13,
+                  background: addMode === mode ? "#2563eb" : DS.surface,
+                  color: addMode === mode ? "#fff" : DS.textMuted,
+                  boxShadow: addMode === mode ? "0 2px 8px #2563eb44" : "none",
+                  transition: "all 0.15s"
+                }}>{label}</button>
+              ))}
+            </div>
+            {addMode === "case"
+              ? <AddCaseView onSave={handleSave} />
+              : <AddWBView onSave={handleSaveWB} />
+            }
+          </div>
+        )}
         {view === "progress" && <ProgressView cases={cases} />}
         {view === "cases" && <CasesView cases={cases} onDelete={handleDelete} onEdit={handleUpdate} />}
+        {view === "wb" && (
+          <WBTabView wbEntries={wbEntries} onDelete={handleDeleteWB} />
+        )}
       </div>
 
       {/* Bottom nav */}
