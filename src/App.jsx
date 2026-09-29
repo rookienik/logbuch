@@ -591,14 +591,14 @@ async function insertCase(entry) {
   try {
     const { error } = await supabase.from("cases").insert([{ ...entry, tags: JSON.stringify(entry.tags) }]);
     if (error) throw error;
-  } catch (e) { console.error("Insert error:", e); }
+  } catch (e) { console.error("Insert error:", e); alert("Speichern fehlgeschlagen: " + (e.message || e)); throw e; }
 }
 
 async function deleteCase(id) {
   try {
     const { error } = await supabase.from("cases").delete().eq("id", id);
     if (error) throw error;
-  } catch (e) { console.error("Delete error:", e); }
+  } catch (e) { console.error("Delete error:", e); alert("Speichern fehlgeschlagen: " + (e.message || e)); throw e; }
 }
 
 // ─── WEITERBILDUNG STORAGE ───────────────────────────────────────────────────
@@ -615,14 +615,14 @@ async function insertWB(entry) {
   try {
     const { error } = await supabase.from("weiterbildung").insert([entry]);
     if (error) throw error;
-  } catch (e) { console.error("Insert WB error:", e); }
+  } catch (e) { console.error("Insert WB error:", e); alert("Speichern fehlgeschlagen: " + (e.message || e)); throw e; }
 }
 
 async function deleteWB(id) {
   try {
     const { error } = await supabase.from("weiterbildung").delete().eq("id", id);
     if (error) throw error;
-  } catch (e) { console.error("Delete WB error:", e); }
+  } catch (e) { console.error("Delete WB error:", e); alert("Speichern fehlgeschlagen: " + (e.message || e)); throw e; }
 }
 
 async function updateCase(entry) {
@@ -632,7 +632,7 @@ async function updateCase(entry) {
       .update({ fallnr: entry.fallnr, date: entry.date, role: entry.role, note: entry.note, tags: JSON.stringify(entry.tags) })
       .eq("id", entry.id);
     if (error) throw error;
-  } catch (e) { console.error("Update error:", e); }
+  } catch (e) { console.error("Update error:", e); alert("Speichern fehlgeschlagen: " + (e.message || e)); throw e; }
 }
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
@@ -1308,7 +1308,7 @@ function AddWBView({ onSave }) {
   };
 
   return (
-    <div style={{ maxWidth: 560, margin: "0 auto", padding: "0 16px 100px" }}>
+    <div style={{ maxWidth: 560, margin: "0 auto", padding: "0 16px 130px" }}>
       <h2 style={{ margin: "8px 0 16px", fontSize: 18, fontWeight: 700, color: DS.text }}>
         Weiterbildung erfassen
       </h2>
@@ -1474,7 +1474,7 @@ function WBProgressView({ wbEntries }) {
   }
 
   return (
-    <div style={{ maxWidth: 600, margin: "0 auto", padding: "0 16px 100px" }}>
+    <div style={{ maxWidth: 600, margin: "0 auto", padding: "0 16px 130px" }}>
       <div style={{ fontSize: 12, color: DS.textMuted, marginTop: 8, marginBottom: 4 }}>
         {wbEntries.length} Weiterbildungseinträge
       </div>
@@ -1563,7 +1563,7 @@ function WBListView({ wbEntries, onDelete }) {
   };
 
   return (
-    <div style={{ maxWidth: 600, margin: "0 auto", padding: "0 16px 100px" }}>
+    <div style={{ maxWidth: 600, margin: "0 auto", padding: "0 16px 130px" }}>
       <div style={{ fontSize: 12, color: DS.textMuted, marginTop: 8, marginBottom: 12 }}>
         {sorted.length} Einträge
       </div>
@@ -1647,7 +1647,7 @@ function AddCaseView({ onSave }) {
   }, [tags]);
 
   return (
-    <div style={{ maxWidth: 560, margin: "0 auto", padding: "0 16px 100px" }}>
+    <div style={{ maxWidth: 560, margin: "0 auto", padding: "0 16px 130px" }}>
       {/* Step indicator */}
       <div style={{ display: "flex", gap: 6, marginTop: 8, marginBottom: 24 }}>
         {[1, 2].map(s => (
@@ -1686,8 +1686,8 @@ function AddCaseView({ onSave }) {
                   transition: "all 0.15s"
                 }}>
                   {r}
-                  <div style={{ fontSize: 10, fontWeight: 400, marginTop: 3, opacity: 0.7 }}>
-                    {ROLE_LABELS[r].slice(0, 12)}
+                  <div style={{ fontSize: 8.5, fontWeight: 400, marginTop: 3, opacity: 0.7, letterSpacing: "-0.01em" }}>
+                    {ROLE_LABELS[r]}
                   </div>
                 </button>
               ))}
@@ -1798,7 +1798,7 @@ function ProgressView({ cases }) {
   );
 
   return (
-    <div style={{ maxWidth: 600, margin: "0 auto", padding: "0 16px 100px" }}>
+    <div style={{ maxWidth: 600, margin: "0 auto", padding: "0 16px 130px" }}>
       {/* Specialty tabs */}
       <div style={{ display: "flex", gap: 6, marginTop: 8, marginBottom: 20 }}>
         {Object.entries(CATALOG).map(([id, s]) => (
@@ -2253,8 +2253,8 @@ function EditSheet({ caseEntry, onSave, onClose }) {
                       transition: "all 0.15s"
                     }}>
                       {r}
-                      <div style={{ fontSize: 10, fontWeight: 400, marginTop: 2, opacity: 0.7 }}>
-                        {ROLE_LABELS[r].slice(0, 12)}
+                      <div style={{ fontSize: 8.5, fontWeight: 400, marginTop: 2, opacity: 0.7, letterSpacing: "-0.01em" }}>
+                        {ROLE_LABELS[r]}
                       </div>
                     </button>
                   ))}
@@ -2451,7 +2451,7 @@ function CasesView({ cases, onDelete, onEdit }) {
   }, [sorted, filter]);
 
   return (
-    <div style={{ maxWidth: 600, margin: "0 auto", padding: "0 16px 100px" }}>
+    <div style={{ maxWidth: 600, margin: "0 auto", padding: "0 16px 130px" }}>
       {/* Search + export row */}
       <div style={{ display: "flex", gap: 8, marginTop: 8, marginBottom: 12 }}>
         <input value={filter} onChange={e => setFilter(e.target.value)}
@@ -2533,7 +2533,76 @@ function WBTabView({ wbEntries, onDelete }) {
 
 // ─── ROOT ─────────────────────────────────────────────────────────────────────
 
+// ─── LOGIN ────────────────────────────────────────────────────────────────────
+// Email + password (not magic link): on iOS the installed PWA has its own
+// storage, so a magic link would log in Safari instead of the app.
+
+function LoginView() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const submit = async () => {
+    if (!email || !password) return;
+    setBusy(true); setError("");
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) setError(error.message === "Invalid login credentials"
+      ? "E-Mail oder Passwort falsch."
+      : error.message);
+    setBusy(false);
+  };
+
+  const input = {
+    width: "100%", boxSizing: "border-box", padding: "12px 14px", fontSize: 16,
+    borderRadius: 10, border: `1px solid ${DS.border}`, background: DS.surface, color: DS.text,
+    outline: "none", marginBottom: 12, fontFamily: "inherit",
+  };
+
+  return (
+    <div style={{
+      minHeight: "100vh", background: DS.bg, color: DS.text,
+      fontFamily: "'Inter', system-ui, sans-serif",
+      display: "flex", alignItems: "center", justifyContent: "center", padding: 24,
+    }}>
+      <div style={{ width: "100%", maxWidth: 360 }}>
+        <div style={{ fontSize: 26, fontWeight: 700, marginBottom: 6 }}>Operationslogbuch</div>
+        <div style={{ fontSize: 14, color: DS.textMuted, marginBottom: 28 }}>Anmelden, um deine Eingriffe zu sehen.</div>
+        <input type="email" autoComplete="username" inputMode="email" placeholder="E-Mail"
+          value={email} onChange={e => setEmail(e.target.value)} style={input} />
+        <input type="password" autoComplete="current-password" placeholder="Passwort"
+          value={password} onChange={e => setPassword(e.target.value)}
+          onKeyDown={e => e.key === "Enter" && submit()} style={input} />
+        {error && <div style={{ color: "#dc2626", fontSize: 13, marginBottom: 12 }}>{error}</div>}
+        <button onClick={submit} disabled={busy || !email || !password} style={{
+          width: "100%", padding: "13px 0", borderRadius: 10, border: "none",
+          background: "#2563eb", color: "#fff", fontWeight: 600, fontSize: 15,
+          cursor: busy ? "default" : "pointer", opacity: busy || !email || !password ? 0.6 : 1,
+        }}>{busy ? "Anmelden…" : "Anmelden"}</button>
+      </div>
+    </div>
+  );
+}
+
 export default function App() {
+  const [session, setSession] = useState(undefined); // undefined = checking
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSession(data.session));
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  if (session === undefined) return (
+    <div style={{ minHeight: "100vh", background: DS.bg, display: "flex", alignItems: "center", justifyContent: "center", color: DS.textMuted }}>
+      Lade…
+    </div>
+  );
+  if (!session) return <LoginView />;
+  return <Logbuch key={session.user.id} />;
+}
+
+function Logbuch() {
   const [cases, setCases] = useState([]);
   const [wbEntries, setWbEntries] = useState([]);
   const [view, setView] = useState("add");
@@ -2549,27 +2618,27 @@ export default function App() {
   }, []);
 
   const handleSave = useCallback(async (entry) => {
-    await insertCase(entry);
+    try { await insertCase(entry); } catch { return; }
     setCases(prev => [entry, ...prev]);
   }, []);
 
   const handleDelete = useCallback(async (id) => {
-    await deleteCase(id);
+    try { await deleteCase(id); } catch { return; }
     setCases(prev => prev.filter(c => c.id !== id));
   }, []);
 
   const handleUpdate = useCallback(async (entry) => {
-    await updateCase(entry);
+    try { await updateCase(entry); } catch { return; }
     setCases(prev => prev.map(c => c.id === entry.id ? entry : c));
   }, []);
 
   const handleSaveWB = useCallback(async (entry) => {
-    await insertWB(entry);
+    try { await insertWB(entry); } catch { return; }
     setWbEntries(prev => [entry, ...prev]);
   }, []);
 
   const handleDeleteWB = useCallback(async (id) => {
-    await deleteWB(id);
+    try { await deleteWB(id); } catch { return; }
     setWbEntries(prev => prev.filter(e => e.id !== id));
   }, []);
 
@@ -2588,25 +2657,33 @@ export default function App() {
 
   return (
     <div style={{ minHeight: "100vh", background: DS.bg, color: DS.text, fontFamily: "'Inter', system-ui, sans-serif" }}>
-      {/* Header */}
+      {/* Header — fixed so it never overlaps scrolling content */}
       <div style={{
-        padding: "16px 20px 14px", background: DS.bg,
+        padding: "12px 20px 12px",
+        paddingTop: "max(12px, env(safe-area-inset-top, 12px))",
+        background: DS.surface,
         borderBottom: `1px solid ${DS.border}`,
-        position: "sticky", top: 0, zIndex: 10,
+        position: "fixed", top: 0, left: 0, right: 0, zIndex: 20,
         display: "flex", justifyContent: "space-between", alignItems: "center"
       }}>
         <div>
           <div style={{ fontSize: 10, letterSpacing: "0.2em", color: "#3b82f6", textTransform: "uppercase", fontWeight: 800, marginBottom: 2 }}>SIWF</div>
           <div style={{ fontSize: 18, fontWeight: 700, color: DS.text }}>Operationslogbuch</div>
         </div>
-        <div style={{ fontSize: 12, color: DS.textMuted, textAlign: "right" }}>
-          <span style={{ fontSize: 20, fontWeight: 700, color: "#2563eb", display: "block", lineHeight: 1 }}>{cases.length}</span>
-          Eingriffe · {wbEntries.length} WB
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <div style={{ fontSize: 12, color: DS.textMuted, textAlign: "right" }}>
+            <span style={{ fontSize: 20, fontWeight: 700, color: "#2563eb", display: "block", lineHeight: 1 }}>{cases.length}</span>
+            Eingriffe · {wbEntries.length} WB
+          </div>
+          <button onClick={() => { if (confirm("Abmelden?")) supabase.auth.signOut(); }} title="Abmelden" style={{
+            background: "none", border: `1px solid ${DS.border}`, borderRadius: 8,
+            color: DS.textMuted, fontSize: 12, padding: "6px 10px", cursor: "pointer",
+          }}>Abmelden</button>
         </div>
       </div>
 
-      {/* Content */}
-      <div style={{ paddingTop: 16 }}>
+      {/* Content — offset by header height + safe area */}
+      <div style={{ paddingTop: "calc(72px + env(safe-area-inset-top, 0px))" }}>
         {view === "add" && (
           <div>
             {/* Mode toggle */}
@@ -2637,7 +2714,7 @@ export default function App() {
 
       {/* Bottom nav */}
       <div style={{
-        position: "fixed", bottom: 0, left: 0, right: 0,
+        position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 20,
         background: DS.surface, borderTop: `1px solid ${DS.border}`,
         display: "flex",
         paddingBottom: "max(8px, env(safe-area-inset-bottom))",
@@ -2655,7 +2732,7 @@ export default function App() {
             }}>{tab.icon}</span>
             <span style={{
               fontSize: 10, fontWeight: 600, letterSpacing: "0.04em",
-              color: view === tab.id ? "#60a5fa" : DS.textDim,
+              color: view === tab.id ? "#2563eb" : DS.textMuted,
             }}>{tab.label}</span>
           </button>
         ))}
