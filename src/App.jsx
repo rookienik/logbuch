@@ -2570,6 +2570,121 @@ function WBTabView({ wbEntries, onDelete }) {
 
 // ─── ROOT ─────────────────────────────────────────────────────────────────────
 
+// ─── ORTHO TABLE (live view in SIWF layout, computed from existing tags) ──────
+
+function OrthoTableView({ cases }) {
+  const counts = useMemo(() => computeCounts(cases), [cases]);
+  const sp = CATALOG.ortho;
+  const oa = (id) => {
+    const c = counts[id] || { V: 0, I: 0, A: 0 };
+    return { O: c.V + c.I, A: c.A };
+  };
+  const sections = sp.sections.filter(x => !x.regional);
+  const impl = sp.sections.find(x => x.id === "o_synthese").regions.find(r => r.id === "os_impl");
+
+  const rows = [];
+  let totO = 0, totA = 0, totCred = 0;
+  sections.forEach(sec => {
+    const secRows = [];
+    let sO = 0, sA = 0, sCred = 0;
+    sec.regions.filter(r => r.id !== "os_impl").forEach(reg => {
+      const items = reg.items.map(it => {
+        const { O, A } = oa(it.id);
+        return { it, O, A, cred: it.max != null ? Math.min(O, it.max) : O };
+      });
+      const gO = items.reduce((a, x) => a + x.O, 0);
+      const gA = items.reduce((a, x) => a + x.A, 0);
+      const gCred = items.reduce((a, x) => a + x.cred, 0);
+      if (items.length === 1) {
+        const x = items[0];
+        secRows.push({ kind: "grp", key: reg.id, label: reg.label, tech: reg.note, max: x.it.max, min: x.it.min, O: x.O, A: x.A, cred: x.cred });
+      } else {
+        secRows.push({ kind: "grp", key: reg.id, label: reg.label, tech: reg.note, O: gO, A: gA, cred: gCred });
+        items.forEach(x => secRows.push({ kind: "item", key: x.it.id, label: x.it.label, max: x.it.max, min: x.it.min, O: x.O, A: x.A, cred: x.cred }));
+      }
+      sO += gO; sA += gA; sCred += gCred;
+    });
+    const cred = Math.min(sCred, sec.sectionMax);
+    rows.push({ kind: "teil", key: sec.id, label: sec.label, max: sec.sectionMax, min: sec.sectionMin, aT: sec.sectionAssist, O: sO, A: sA, cred }, ...secRows);
+    totO += sO; totA += sA; totCred += cred;
+  });
+
+  const th = { padding: "5px 2px", border: "1px solid #222", background: "#bdbdbd", color: "#111", fontSize: 9.5, fontWeight: 700, textAlign: "center" };
+  const cell = { padding: "4px 2px", border: "1px solid #222", fontSize: 11, textAlign: "center", verticalAlign: "middle" };
+  const live = { background: "#dbeafe", color: "#1e3a8a", fontWeight: 700 };
+  const bg = { teil: "#bdbdbd", grp: "#e2e2e2", item: "#fff", total: "#bdbdbd" };
+
+  const Row = ({ r }) => (
+    <tr style={{ background: bg[r.kind] }}>
+      <td style={{ ...cell, textAlign: "left", fontSize: r.kind === "teil" || r.kind === "total" ? 11.5 : 11, fontWeight: r.kind === "item" ? 400 : r.kind === "grp" ? 600 : 700, paddingLeft: r.kind === "item" ? 14 : r.kind === "grp" ? 9 : 5, paddingRight: 3, background: bg[r.kind], wordBreak: "break-word" }}>
+        {r.label}
+        {r.tech && <div style={{ fontSize: 9, fontWeight: 400, color: "#444", marginTop: 1, lineHeight: 1.25 }}>{r.tech}</div>}
+      </td>
+      <td style={{ ...cell, background: bg[r.kind] }}>{r.max != null ? r.max : ""}</td>
+      <td style={{ ...cell, background: bg[r.kind] }}>{r.min != null && r.min !== 0 ? r.min : (r.min === 0 ? "0" : "")}</td>
+      <td style={{ ...cell, ...live }}>{r.O}</td>
+      <td style={{ ...cell, background: bg[r.kind] }}>{r.aT || ""}</td>
+      <td style={{ ...cell, ...live }}>{r.A}</td>
+      <td style={{ ...cell, ...live }}>{r.cred != null ? r.cred : ""}</td>
+    </tr>
+  );
+
+  return (
+    <div style={{ maxWidth: 760, margin: "0 auto", padding: "0 12px 130px" }}>
+      <div style={{ fontSize: 12, color: DS.textMuted, margin: "8px 4px 10px" }}>
+        Orthopädische Chirurgie · Operationskatalog · live aus deinen Einträgen
+        <div style={{ fontSize: 11, color: DS.textDim, marginTop: 2 }}>
+          Responsible = V+I · Assistant = 1. Hand · Angerechnet = max. anrechenbar je Gruppe und Teil
+        </div>
+      </div>
+      <div style={{ overflowX: "auto", WebkitOverflowScrolling: "touch", touchAction: "pan-x pan-y" }}>
+        <table style={{ borderCollapse: "collapse", width: "100%", tableLayout: "fixed", background: "#fff", color: "#111" }}>
+          <colgroup>
+            <col /><col style={{ width: 32 }} /><col style={{ width: 32 }} /><col style={{ width: 32 }} />
+            <col style={{ width: 32 }} /><col style={{ width: 32 }} /><col style={{ width: 50 }} />
+          </colgroup>
+          <thead>
+            <tr>
+              <th style={{ ...th, textAlign: "left" }} rowSpan={2}>Interventionen / Operationen</th>
+              <th style={th} rowSpan={2}>Max.</th>
+              <th style={th} colSpan={2}>Responsible</th>
+              <th style={th} colSpan={2}>Assistant</th>
+              <th style={th} rowSpan={2}>Ange-rechnet</th>
+            </tr>
+            <tr>
+              <th style={th}>Ziel</th><th style={th}>Ist</th>
+              <th style={th}>Ziel</th><th style={th}>Ist</th>
+            </tr>
+          </thead>
+          <tbody>
+            <Row r={{ kind: "total", key: "total", label: "Operationskatalog", min: 450, aT: 200, O: totO, A: totA, cred: totCred }} />
+            {rows.map(r => <Row key={r.key} r={r} />)}
+          </tbody>
+        </table>
+      </div>
+
+      {impl && (
+        <div style={{ marginTop: 14, background: DS.surface, border: `1px solid ${DS.border}`, borderRadius: 10, padding: "10px 12px" }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: DS.text, marginBottom: 2 }}>Implantat (Teil 4, zählt nicht in die Summen)</div>
+          {impl.items.map(it => {
+            const { O } = oa(it.id);
+            const done = O >= it.min;
+            return (
+              <div key={it.id} style={{ display: "flex", justifyContent: "space-between", fontSize: 12, padding: "3px 0", color: done ? "#16a34a" : DS.text }}>
+                <span>{it.label}</span>
+                <span style={{ fontFamily: "ui-monospace, monospace", fontWeight: 700 }}>{O}/{it.min}</span>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      <div style={{ fontSize: 11, color: DS.textDim, margin: "10px 4px" }}>
+        Die anatomische Region (Nebenkriterium, 175) findest du im Tab «Fortschritt».
+      </div>
+    </div>
+  );
+}
+
 // ─── LOGIN ────────────────────────────────────────────────────────────────────
 // Email + password (not magic link): on iOS the installed PWA has its own
 // storage, so a magic link would log in Safari instead of the app.
@@ -2690,6 +2805,7 @@ function Logbuch() {
     { id: "progress", icon: "◎", label: "Fortschritt" },
     { id: "cases",    icon: "≡", label: `Eingriffe` },
     { id: "wb",       icon: "🎓", label: "Weiterbildung" },
+    { id: "otable",   icon: "▦", label: "Tabelle" },
   ];
 
   return (
@@ -2744,6 +2860,7 @@ function Logbuch() {
         )}
         {view === "progress" && <ProgressView cases={cases} />}
         {view === "cases" && <CasesView cases={cases} onDelete={handleDelete} onEdit={handleUpdate} />}
+        {view === "otable" && <OrthoTableView cases={cases} />}
         {view === "wb" && (
           <WBTabView wbEntries={wbEntries} onDelete={handleDeleteWB} />
         )}
