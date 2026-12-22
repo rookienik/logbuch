@@ -63,8 +63,8 @@ const CATALOG = {
   ortho: {
     label: "Orthopädie / Traumatologie", color: "#a78bfa", type: "hierarchical",
     sections: [
-      { id: "o_prothetik", label: "Teil 1 – Prothetik", sectionMin: 30, sectionMax: 90,
-        note: "Min. 30 · Max. 90 · Assistenz max. 30",
+      { id: "o_prothetik", label: "Teil 1 – Prothetik", sectionMin: 30, sectionMax: 90, sectionAssist: 30,
+        note: "Min. 30 · Max. 90 · Assistenz 30",
         regions: [
           { id: "op_gr1", label: "Gr. 1 – Primäre Totalprothese grosse Gelenke",
             note: "Hüfte · Knie (inkl. unikompartimental) · Schulter (inkl. invers) · Wirbelsäule (Diskusprothese)",
@@ -80,8 +80,8 @@ const CATALOG = {
             items: [{ id: "o_p4", label: "Prothesenwechsel / Konversion / Spacer / Girdlestone / Wiedereinbau", min: 1, max: 10 }] },
         ]
       },
-      { id: "o_osteo_art", label: "Teil 2 – Osteotomien & Arthrodesen", sectionMin: 15, sectionMax: 50,
-        note: "Min. 15 · Max. 50 · Assistenz max. 15",
+      { id: "o_osteo_art", label: "Teil 2 – Osteotomien & Arthrodesen", sectionMin: 15, sectionMax: 50, sectionAssist: 15,
+        note: "Min. 15 · Max. 50 · Assistenz 15",
         regions: [
           { id: "oo_gr1", label: "Gr. 1 – Becken / Hüfte",
             note: "Periazetabuläre OT · Triple · Salter/Pemberton · Femur intertrochantär",
@@ -97,8 +97,8 @@ const CATALOG = {
             items: [{ id: "o_o4", label: "Arthrodese (alle Techniken, alle Regionen)", min: 1, max: 10 }] },
         ]
       },
-      { id: "o_rekon", label: "Teil 3 – Rekonstruktive Eingriffe", sectionMin: 70, sectionMax: 140,
-        note: "Min. 70 · Max. 140 · Assistenz max. 70",
+      { id: "o_rekon", label: "Teil 3 – Rekonstruktive Eingriffe", sectionMin: 70, sectionMax: 140, sectionAssist: 70,
+        note: "Min. 70 · Max. 140 · Assistenz 70",
         regions: [
           { id: "or_gr1", label: "Gr. 1 – WS / Hüfte / Knie / Schulter (komplex)",
             note: "WS: Laminektomie/Diskushernie/Spondylodese/Skoliose · Hüfte: FAI/Epiphysiolyse · Knie: VKB/HKB/Meniskusnaht/Patella-Maltracking · Schulter: RMC-Naht/Rekonstruktion/Stabilisation",
@@ -114,8 +114,8 @@ const CATALOG = {
             items: [{ id: "o_r4", label: "Arthroskopie (alle Regionen)", min: 40, max: 60 }] },
         ]
       },
-      { id: "o_synthese", label: "Teil 4 – Osteosynthesen", sectionMin: 65, sectionMax: 240,
-        note: "Min. 65 · Max. 240 · Assistenz max. 65",
+      { id: "o_synthese", label: "Teil 4 – Osteosynthesen", sectionMin: 65, sectionMax: 240, sectionAssist: 65,
+        note: "Min. 65 · Max. 240 · Assistenz 65",
         regions: [
           { id: "os_gr1", label: "Diametaphysär Gr. 1 – Femur · Tibia · Humerus · Radius · Ulna",
             note: "AO Segment 2, Seg. 1+3 nur Gruppe A · Platte / Marknagel / Fixateur externe",
@@ -142,8 +142,8 @@ const CATALOG = {
           },
         ]
       },
-      { id: "o_div", label: "Teil 5 – Diverses", sectionMin: 15, sectionMax: 260,
-        note: "Min. 15 · Max. 260 · Assistenz max. 20",
+      { id: "o_div", label: "Teil 5 – Diverses", sectionMin: 20, sectionMax: 260, sectionAssist: 20,
+        note: "Min. 20 · Max. 260 · Assistenz 20",
         regions: [
           { id: "od_gr1", label: "Gr. 1 – Tumorchirurgie",
             note: "Max. 30 · Exzision maligne/benigne · Knochenmetastase · Biopsie",
@@ -1817,14 +1817,41 @@ function ProgressView({ cases }) {
           <strong style={{ color: DS.text }}>Rollen:</strong> {sp.roleNote}
         </div>
       )}
+      {activeSpec === "ortho" && (() => {
+        const its = sp.sections.filter(x => !x.regional)
+          .flatMap(x => x.regions.filter(r => r.id !== "os_impl").flatMap(r => r.items));
+        const tO = its.reduce((a, i) => a + effectiveCount(counts, i.id), 0);
+        const tA = its.reduce((a, i) => a + ((counts[i.id] && counts[i.id].A) || 0), 0);
+        const doneO = tO >= 450, doneA = tA >= 200;
+        return (
+          <div style={{ background: DS.surface, borderRadius: 12, marginBottom: 10, border: `1px solid ${DS.border}`, padding: "12px 14px" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 8 }}>
+              <span style={{ fontSize: 13, fontWeight: 700, color: DS.text }}>Operationskatalog gesamt</span>
+              <span style={{ fontSize: 10, color: DS.textDim }}>Operateur = V+I · Assistenz = 1. Hand</span>
+            </div>
+            {[["O", tO, 450, doneO, "#16a34a", sp.color], ["A", tA, 200, doneA, "#2563eb", "#93c5fd"]].map(([k, v, t, d, c, bc]) => (
+              <div key={k} style={{ display: "flex", alignItems: "center", gap: 6, marginTop: k === "A" ? 4 : 0 }}>
+                <span style={{ fontSize: 10, color: c, minWidth: 14, fontWeight: 800, fontFamily: "ui-monospace, monospace" }}>{k}</span>
+                <div style={{ flex: 1, height: 6, borderRadius: 3, background: DS.border2, overflow: "hidden" }}>
+                  <div style={{ width: `${Math.min(100, Math.round((v / t) * 100))}%`, height: "100%", borderRadius: 3, background: d ? c : bc, transition: "width 0.35s" }} />
+                </div>
+                <span style={{ fontSize: 11, fontFamily: "ui-monospace, monospace", fontWeight: 700, minWidth: 58, textAlign: "right", color: d ? c : DS.textMuted }}>{v}/{t}</span>
+              </div>
+            ))}
+          </div>
+        );
+      })()}
       {sp.sections.map(sec => {
         const isRegional = !!sec.regional;
         const allItems = sp.type === "hierarchical"
-          ? sec.regions.flatMap(r => r.items)
+          ? sec.regions.filter(r => r.id !== "os_impl").flatMap(r => r.items)
           : sp.type === "gefaess"
           ? sec.groups
           : sec.items;
         const secMin = sec.sectionMin || sec.min || 0;
+        const secAssist = (sp.type === "hierarchical" && !isRegional) ? (sec.sectionAssist || 0) : 0;
+        const secA = secAssist ? allItems.reduce((s, i) => s + ((counts[i.id] && counts[i.id].A) || 0), 0) : 0;
+        const secADone = secAssist ? secA >= secAssist : false;
         const secTotal = sp.type === "gefaess"
           ? allItems.reduce((s, g) => s + (counts[g.id] ? counts[g.id].V + counts[g.id].I : 0), 0)
           : allItems.reduce((s, i) => s + getCount(i, isRegional), 0);
@@ -1849,7 +1876,8 @@ function ProgressView({ cases }) {
                 </div>
                 {secMin && (
                   <span style={{ fontSize: 12, fontFamily: "ui-monospace, monospace", fontWeight: 700, flexShrink: 0, marginLeft: 10, color: secDone ? secColor : DS.textMuted }}>
-                    {secTotal}/{secMin}
+                    {secAssist ? `O ${secTotal}/${secMin}` : `${secTotal}/${secMin}`}
+                    {secAssist > 0 && <span style={{ marginLeft: 8, color: secADone ? "#2563eb" : DS.textMuted }}>A {secA}/{secAssist}</span>}
                   </span>
                 )}
               </div>
@@ -1859,6 +1887,15 @@ function ProgressView({ cases }) {
                     height: "100%", borderRadius: 3, transition: "width 0.4s ease",
                     width: `${Math.min(100, secMin > 0 ? Math.round((secTotal / secMin) * 100) : 0)}%`,
                     background: secDone ? "#22c55e" : secColor,
+                  }} />
+                </div>
+              )}
+              {secAssist > 0 && (
+                <div style={{ height: 6, borderRadius: 3, background: DS.border2, overflow: "hidden", marginTop: 4 }}>
+                  <div style={{
+                    height: "100%", borderRadius: 3, transition: "width 0.4s ease",
+                    width: `${Math.min(100, Math.round((secA / secAssist) * 100))}%`,
+                    background: secADone ? "#2563eb" : "#93c5fd",
                   }} />
                 </div>
               )}
@@ -2023,8 +2060,8 @@ function ProgressView({ cases }) {
                               <div style={{ display: "flex", gap: 4, flexShrink: 0 }}>
                                 {isRegional
                                   ? cnt > 0 && <span style={{ fontSize: 10, fontFamily: "ui-monospace, monospace", color: "#f59e0baa" }}>V:{cnt}</span>
-                                  : ["V", "I", "A"].map(r => rawC[r] > 0 && (
-                                    <span key={r} style={{ fontSize: 10, fontFamily: "ui-monospace, monospace", color: ROLE_COLORS[r], fontWeight: 700 }}>{r}:{rawC[r]}</span>
+                                  : [["O", rawC.V + rawC.I, "#16a34a"], ["A", rawC.A, "#2563eb"]].map(([k, v, col]) => v > 0 && (
+                                    <span key={k} style={{ fontSize: 10, fontFamily: "ui-monospace, monospace", color: col, fontWeight: 700 }}>{k}:{v}</span>
                                   ))
                                 }
                               </div>
